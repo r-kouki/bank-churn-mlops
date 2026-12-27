@@ -1,0 +1,40 @@
+name: Tests and image build
+
+# Checks every push. Nothing is published or deployed here: deploy.yml does that for a version tag.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests/test_api.py -v
+
+  image:
+    name: Build the image from a clean clone and ask it for a prediction
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t bank-churn-api .
+      - name: Start it and check that the model is loaded
+        run: |
+          docker run -d --name api -p 8000:8000 bank-churn-api
+          for i in $(seq 30); do curl -fs http://localhost:8000/health && break; sleep 2; done
+          curl -fs http://localhost:8000/health | grep '"model_loaded":true'
+          curl -fs -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d '{
+            "CreditScore": 650, "Age": 35, "Tenure": 5, "Balance": 50000, "NumOfProducts": 2,
+            "HasCrCard": 1, "IsActiveMember": 1, "EstimatedSalary": 75000,
+            "Geography_Germany": 0, "Geography_Spain": 1}' | grep churn_probability
+      - if: failure()
+        run: docker logs api

@@ -33,6 +33,9 @@ docker build -t bank-churn-api .
 docker run -p 8000:8000 bank-churn-api
 ```
 
+The build trains a model if `model/` has none, so it works from a clean clone. A model you trained
+yourself is used as it is.
+
 ## CI/CD
 
 Pushing a tag such as `v1.0.0` runs the tests, builds the image and deploys it to Azure Container Apps. See [CICD_DEPLOYMENT_GUIDE.md](CICD_DEPLOYMENT_GUIDE.md) for the Azure setup.
